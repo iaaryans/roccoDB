@@ -353,7 +353,15 @@ CORS-enabled, so it works from any origin (including `file://`).
   https://cdn.jsdelivr.net/gh/iaaryans/roccoDB@v0.2.0/dist/rocco-db.min.js
   ```
 
-- Or pin an exact commit SHA for absolute reproducibility.
+  > jsDelivr caches branch resolution — a **freshly created** release branch
+  > can take a few hours (up to ~12 h) before `@v0.2.0` resolves. `@main` and
+  > commit-SHA links work immediately.
+
+- Or pin an exact commit SHA for absolute reproducibility (works instantly):
+
+  ```text
+  https://cdn.jsdelivr.net/gh/iaaryans/roccoDB@1811502592566f3b43aefa4b1f53f9f9d662ee10/dist/rocco-db.min.js
+  ```
 
 > The dev repo [`rocco-v2`](https://github.com/iaaryans/rocco-v2) is private,
 > so jsDelivr can't serve from it. The public
