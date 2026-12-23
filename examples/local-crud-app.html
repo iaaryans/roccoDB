@@ -167,6 +167,9 @@ db.list('tasks', { filter: { done: false }, sort: { field: 'createdAt', dir: -1 
             if (tab === 'done') filter.done = true;             // { done: true }
             const q = $('search').value.trim();
             if (q) filter.title = { $contains: q };             // substring match
+            // on a brand-new database the collection doesn't exist yet —
+            // list() would throw 404, so guard before the first insert
+            if (!db.stats().collections.some((c) => c.name === 'tasks')) return [];
             return db.list('tasks', {
               filter: Object.keys(filter).length ? filter : undefined,
               sort: { field: 'createdAt', dir: -1 },
