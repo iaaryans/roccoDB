@@ -1,5 +1,52 @@
 # roccoDB
 
+> **v2 is live on the CDN — one script tag, any HTML/CSS/JS project, zero install.**
+
+roccoDB v2 is a pure-TypeScript, crash-safe embedded NoSQL document database.
+In the browser it persists to IndexedDB with real WAL semantics (CRC-32
+frames, BEGIN/COMMIT, committed-only replay, atomic checkpoints). Use it via
+jsDelivr straight from this repo:
+
+```html
+<script src="https://cdn.jsdelivr.net/gh/iaaryans/roccoDB@main/dist/rocco-db.min.js"></script>
+<script>
+  const db = await roccoDB.open('my-app');        // persists across reloads
+  const doc = await db.insert('tasks', { title: 'ship it', done: false });
+  console.log(db.list('tasks', { filter: { done: false } }));
+  await db.update('tasks', doc._id, { done: true });
+  await db.delete('tasks', doc._id);
+</script>
+```
+
+**All CDN bundles** (served by jsDelivr from this repo):
+
+| File | Format | Global / import |
+|---|---|---|
+| [`dist/rocco-db.min.js`](https://cdn.jsdelivr.net/gh/iaaryans/roccoDB@main/dist/rocco-db.min.js) | IIFE | global `roccoDB` — embedded engine |
+| [`dist/rocco-db.esm.min.js`](https://cdn.jsdelivr.net/gh/iaaryans/roccoDB@main/dist/rocco-db.esm.min.js) | ESM | `import { open, RoccoDB }` |
+| [`dist/rocco-client.min.js`](https://cdn.jsdelivr.net/gh/iaaryans/roccoDB@main/dist/rocco-client.min.js) | IIFE | global `Rocco` — HTTP client for the server API |
+| [`dist/rocco-client.esm.min.js`](https://cdn.jsdelivr.net/gh/iaaryans/roccoDB@main/dist/rocco-client.esm.min.js) | ESM | `import { Rocco }` |
+
+**Documentation:** [`docs/CDN_GUIDE.md`](docs/CDN_GUIDE.md) — setup, syntax,
+every API, filter operators, features, caching/pinning, FAQ, step by step.
+
+**Runnable examples:** [`examples/minimal.html`](examples/minimal.html) and
+[`examples/local-crud-app.html`](examples/local-crud-app.html) — complete
+code-free-setup CRUD apps that load the engine from the CDN. Double-click
+and they work.
+
+**Version pinning:** replace `@main` with `@v0.2.0` (frozen release branch)
+or an exact commit SHA.
+
+**Source & engine dev:** private [`rocco-v2`](https://github.com/iaaryans/rocco-v2)
+repo (engine, tests, console server). v2 features: crash-safe WAL,
+`insert / get / list / update / delete`, filters `$eq $ne $gt $gte $lt $lte
+$in $nin $contains`, sort/limit/skip, checkpoints, single-writer queue.
+
+---
+
+# roccoDB v1 — C++20 native addon (legacy)
+
 A local, folder-based NoSQL document database built from scratch in C++20 and exposed to Node.js through a native Node-API binding.
 
 > **Status:** Experimental / educational release. roccoDB is not production-ready yet.
