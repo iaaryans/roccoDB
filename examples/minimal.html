@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- roccoDB via GitHub CDN — the absolute minimum. Double-click this file. -->
+<html lang="en">
+  <body style="font: 15px/1.6 ui-sans-serif, system-ui, sans-serif; background: #0b0e14; color: #e6e8ee">
+    <h1 style="color: #6ee7a0">roccoDB · minimal CDN test</h1>
+    <pre id="out" style="background: #10141d; padding: 16px; border-radius: 10px; white-space: pre-wrap"></pre>
+
+    <!-- one script tag = the whole crash-safe engine -->
+    <script src="https://cdn.jsdelivr.net/gh/iaaryans/roccoDB@main/dist/rocco-db.min.js"></script>
+    <script>
+      (async () => {
+        const out = (label, v) =>
+          (document.getElementById('out').textContent += label + ' ' + JSON.stringify(v) + '\n');
+
+        const db = await roccoDB.open('my-first-db');
+        await db.ready;
+
+        // CREATE — engine generates _id (or pass your own: { _id: 'user-42', … })
+        const doc = await db.insert('notes', { text: 'mera pehla roccoDB document', done: false });
+        out('inserted →', doc);
+
+        // READ — by id, or filtered list
+        out('get(_id) →', db.get('notes', doc._id));
+        out('list(filter done=false) →', db.list('notes', { filter: { done: false } }));
+
+        // UPDATE — shallow patch merge, _id immutable
+        const updated = await db.update('notes', doc._id, { done: true });
+        out('updated →', updated);
+
+        // DELETE
+        await db.delete('notes', doc._id);
+        out('after delete, list →', db.list('notes'));
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,255 @@
+<!doctype html>
+<!--
+  roccoDB — LOCAL CRUD APP powered by the GitHub CDN
+  ===================================================
+
+  This is a complete, standalone CRUD app in ONE file. It has no npm, no
+  build step, no server. Save it anywhere and double-click it — it loads
+  the roccoDB engine straight from the GitHub CDN via one script tag and
+  persists your data in the browser's IndexedDB (crash-safe WAL semantics).
+
+  Try it: add tasks, tick them, search, delete, reload the page — your
+  data survives. Checkpoint writes an atomic snapshot + resets the WAL.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>My Tasks · powered by roccoDB (CDN)</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; min-height: 100vh; background: #0b0e14; color: #e6e8ee;
+        font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        display: flex; justify-content: center; padding: 32px 16px;
+      }
+      main { width: 100%; max-width: 640px; }
+      .brand { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+      .brand h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+      .brand h1 b { color: #6ee7a0; font-weight: 700; }
+      .brand span { color: #7c8497; font-size: 12.5px; }
+      .stats {
+        display: flex; gap: 18px; flex-wrap: wrap; margin: 14px 0 18px;
+        padding: 10px 14px; background: #10141d; border: 1px solid #1e2433; border-radius: 10px;
+      }
+      .stats div { font-size: 12px; color: #7c8497; }
+      .stats b { display: block; font-size: 15px; color: #e6e8ee; font-weight: 600; }
+      form.add { display: flex; gap: 8px; margin-bottom: 12px; }
+      input[type="text"], select {
+        background: #10141d; border: 1px solid #27304a; color: #e6e8ee;
+        border-radius: 8px; padding: 10px 12px; font: inherit; outline: none;
+      }
+      input[type="text"]:focus { border-color: #6ee7a0; }
+      form.add input[type="text"] { flex: 1; }
+      button {
+        font: inherit; border: 1px solid #27304a; background: #141a28; color: #e6e8ee;
+        border-radius: 8px; padding: 9px 14px; cursor: pointer;
+      }
+      button:hover { border-color: #6ee7a0; }
+      button.primary { background: #12291d; border-color: #2c5e42; color: #6ee7a0; font-weight: 600; }
+      button.danger { color: #ff8f8f; }
+      button.small { padding: 4px 10px; font-size: 12.5px; border-radius: 6px; }
+      .row { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+      .row input[type="text"] { flex: 1; min-width: 160px; }
+      .tabs button.active { border-color: #6ee7a0; color: #6ee7a0; }
+      ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+      li {
+        display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+        background: #10141d; border: 1px solid #1e2433; border-radius: 10px;
+      }
+      li.done .title { text-decoration: line-through; color: #7c8497; }
+      .title { flex: 1; }
+      .prio { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid #27304a; color: #9fb4ff; }
+      .prio.high { color: #ff9f9f; border-color: #5e2c2c; }
+      .prio.med  { color: #ffd88f; border-color: #5e4d2c; }
+      .empty { color: #7c8497; text-align: center; padding: 24px 0; }
+      .hint { margin-top: 22px; padding: 12px 14px; background: #10141d; border: 1px dashed #27304a; border-radius: 10px; }
+      .hint p { margin: 4px 0; color: #7c8497; font-size: 12.5px; }
+      .hint pre {
+        margin: 6px 0 0; background: #0b0e14; padding: 10px 12px; border-radius: 8px;
+        font: 12px ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: #6ee7a0; overflow-x: auto;
+      }
+      #status { font-size: 12px; color: #7c8497; }
+      #status.ok { color: #6ee7a0; }
+      #status.err { color: #ff8f8f; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="brand">
+        <h1>my tasks <b>· roccoDB</b></h1>
+        <span>local CRUD app · data from GitHub CDN · IndexedDB storage</span>
+      </div>
+      <div id="status">opening database…</div>
+
+      <section class="stats">
+        <div><b id="st-docs">0</b>documents</div>
+        <div><b id="st-frames">0</b>WAL frames</div>
+        <div><b id="st-tx">0</b>transactions</div>
+        <div><b id="st-tail">—</b>last recovery</div>
+      </section>
+
+      <form class="add" id="add-form">
+        <input id="add-title" type="text" placeholder="add a task… e.g. ship the thing" autocomplete="off" required />
+        <select id="add-prio" title="priority">
+          <option value="low">low</option>
+          <option value="med" selected>med</option>
+          <option value="high">high</option>
+        </select>
+        <button class="primary" type="submit">insert</button>
+      </form>
+
+      <div class="row">
+        <input id="search" type="text" placeholder="search titles… (uses $contains filter)" autocomplete="off" />
+        <div class="tabs" id="tabs">
+          <button data-f="all" class="active">all</button>
+          <button data-f="active">active</button>
+          <button data-f="done">done</button>
+        </div>
+      </div>
+
+      <ul id="list"></ul>
+      <p class="empty" id="empty" hidden>nothing here — insert a task above.</p>
+
+      <div class="row" style="margin-top:16px">
+        <button id="btn-checkpoint" class="small">checkpoint (snapshot + WAL reset)</button>
+        <button id="btn-reset" class="small danger">reset database</button>
+      </div>
+
+      <section class="hint">
+        <p>the whole database is this ONE script tag — no npm, no server, no build:</p>
+        <pre>&lt;script src="https://cdn.jsdelivr.net/gh/iaaryans/roccoDB@main/dist/rocco-db.min.js"&gt;&lt;/script&gt;
+
+const db = await roccoDB.open('my-tasks');
+await db.insert('tasks', { title: 'ship it', priority: 'high', done: false });
+db.list('tasks', { filter: { done: false }, sort: { field: 'createdAt', dir: -1 } });</pre>
+        <p style="margin-top:8px">reload the page — your tasks survive (WAL + snapshot persistence on IndexedDB).</p>
+      </section>
+    </main>
+
+    <!-- ═══ THE ONLY DATABASE LINE IN THIS PROJECT ═══════════════════════ -->
+    <script src="https://cdn.jsdelivr.net/gh/iaaryans/roccoDB@main/dist/rocco-db.min.js"></script>
+
+    <script>
+      (async () => {
+        const $ = (id) => document.getElementById(id);
+        const status = $('status');
+        try {
+          // ── open (creates on first run, seeds nothing) ────────────────────
+          const db = await roccoDB.open('my-tasks');
+          await db.ready;
+          status.textContent = 'open · ' + db.name + ' · crash-safe (CRC-32 WAL)';
+          status.className = 'ok';
+
+          let tab = 'all';
+
+          // ── CREATE ────────────────────────────────────────────────────────
+          $('add-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const title = $('add-title').value.trim();
+            if (!title) return;
+            await db.insert('tasks', {
+              title,
+              priority: $('add-prio').value,
+              done: false,
+              createdAt: Date.now(),
+            });
+            $('add-title').value = '';
+            render();
+          });
+
+          // ── READ (filter + sort + search) ─────────────────────────────────
+          async function query() {
+            // build a real engine filter from the UI state
+            const filter = {};
+            if (tab === 'active') filter.done = false;          // { done: false }
+            if (tab === 'done') filter.done = true;             // { done: true }
+            const q = $('search').value.trim();
+            if (q) filter.title = { $contains: q };             // substring match
+            return db.list('tasks', {
+              filter: Object.keys(filter).length ? filter : undefined,
+              sort: { field: 'createdAt', dir: -1 },
+            });
+          }
+
+          // ── UPDATE / DELETE ───────────────────────────────────────────────
+          $('list').addEventListener('click', async (e) => {
+            const li = e.target.closest('li[data-id]');
+            if (!li) return;
+            const id = li.dataset.id;
+            if (e.target.classList.contains('toggle')) {
+              const done = e.target.dataset.done !== 'true';
+              await db.update('tasks', id, { done });           // shallow patch merge
+              render();
+            } else if (e.target.classList.contains('edit')) {
+              const doc = db.get('tasks', id);                  // sync read by id
+              const title = prompt('edit title', doc.title);
+              if (title && title.trim()) {
+                await db.update('tasks', id, { title: title.trim() });
+                render();
+              }
+            } else if (e.target.classList.contains('del')) {
+              await db.delete('tasks', id);
+              render();
+            }
+          });
+
+          // tabs + search re-query
+          $('tabs').addEventListener('click', (e) => {
+            const b = e.target.closest('button[data-f]');
+            if (!b) return;
+            tab = b.dataset.f;
+            [...$('tabs').children].forEach((x) => x.classList.toggle('active', x === b));
+            render();
+          });
+          $('search').addEventListener('input', () => render());
+
+          // ── maintenance ───────────────────────────────────────────────────
+          $('btn-checkpoint').addEventListener('click', async () => {
+            await db.checkpoint();                              // atomic snapshot + WAL reset
+            render();
+          });
+          $('btn-reset').addEventListener('click', async () => {
+            if (!confirm('wipe every task in this browser?')) return;
+            await db.reset();
+            render();
+          });
+
+          // ── render ────────────────────────────────────────────────────────
+          async function render() {
+            const docs = await query();
+            const s = db.stats();
+            $('st-docs').textContent = s.totalDocuments;
+            $('st-frames').textContent = s.walFrames;
+            $('st-tx').textContent = s.txCount;
+            $('st-tail').textContent =
+              s.lastRecovery ? s.lastRecovery.frames + ' frames' : '—';
+            $('empty').hidden = docs.length > 0;
+            $('list').innerHTML = docs
+              .map(
+                (d) => `<li class="${d.done ? 'done' : ''}" data-id="${d._id}">
+                  <button class="toggle small" data-done="${d.done}">${d.done ? 'done' : 'open'}</button>
+                  <span class="title">${escapeHtml(d.title)}</span>
+                  <span class="prio ${d.priority}">${d.priority}</span>
+                  <button class="edit small">edit</button>
+                  <button class="del small danger">✕</button>
+                </li>`,
+              )
+              .join('');
+          }
+          function escapeHtml(s) {
+            return String(s).replace(/[&<>"']/g, (c) =>
+              ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]),
+            );
+          }
+
+          await render();
+        } catch (err) {
+          status.textContent = 'roccoDB failed to open: ' + err.message;
+          status.className = 'err';
+        }
+      })();
+    </script>
+  </body>
+</html>
