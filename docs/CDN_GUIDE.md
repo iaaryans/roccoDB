@@ -394,6 +394,16 @@ These are validation errors (bad name, duplicate `_id`, doc > 1 MB, …) — the
 message tells you exactly which rule was hit. Network/IndexedDB errors throw
 plain `Error`s.
 
+**`collection "tasks" does not exist` on first run?**
+Collections are created by the first `insert` — but `list` / `get` on a
+collection that doesn't exist yet throws a 404-style `RoccoError`. On a
+brand-new database either insert first, or guard the read:
+
+```js
+const exists = db.stats().collections.some((c) => c.name === 'tasks');
+const docs = exists ? db.list('tasks') : [];
+```
+
 ---
 
 ## 13. Runnable examples in this repo
